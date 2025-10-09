@@ -44,6 +44,11 @@ export class AIMLBlockService {
     paymentData: any
   ): Promise<{ isBlocked: boolean; matchedEntry?: BlockListEntry; reason?: string }> {
     try {
+      // Return early for empty, null, or undefined inputs without making database calls
+      if (!receiverName || receiverName.trim() === '') {
+        return { isBlocked: false };
+      }
+
       // Clean and normalize the receiver name for comparison
       const normalizedName = this.normalizeName(receiverName);
       
@@ -54,14 +59,17 @@ export class AIMLBlockService {
         ORDER BY severity DESC, name ASC
       `;
       
-      const result = await this.pool.query(query);
+      const result = await this.pool.query(query, undefined);
       const blockEntries = result.rows as BlockListEntry[];
 
-      // Check for exact and fuzzy matches
-      for (const entry of blockEntries) {
+      // Sort by severity DESC to ensure highest severity matches are checked first
+      const sortedEntries = [...blockEntries].sort((a, b) => b.severity - a.severity);
+
+      // Check for exact, word-by-word, and fuzzy matches (in that order of priority)
+      for (const entry of sortedEntries) {
         const normalizedBlockName = this.normalizeName(entry.name);
         
-        // Exact match
+        // Exact match 
         if (normalizedName === normalizedBlockName) {
           return {
             isBlocked: true,
@@ -69,33 +77,55 @@ export class AIMLBlockService {
             reason: `Exact match with blocked entity: ${entry.name} (${entry.reason})`
           };
         }
+      }
+      
+      for (const entry of sortedEntries) {
+        const normalizedBlockName = this.normalizeName(entry.name);
+        const blockWords = normalizedBlockName.split(/\s+/).filter(w => w.length > 0);
         
-        // Fuzzy match (contains)
+        // Only use word-by-word matching for multi-word blocked entities
+        if (blockWords.length > 1) {
+          const receiverWords = normalizedName.split(/\s+/).filter(w => w.length > 0);
+          
+          let matchCount = 0;
+          let significantWords = 0;
+          
+          for (const blockWord of blockWords) {
+            // Count all words, but handle matching differently based on length
+            significantWords++;
+            if (blockWord.length > 2) {
+              // For longer words, check for contains/includes matching
+              if (receiverWords.some(word => word === blockWord || word.includes(blockWord) || blockWord.includes(word))) {
+                matchCount++;
+              }
+            } else {
+              // For short words (like "al"), check for exact match only
+              if (receiverWords.includes(blockWord)) {
+                matchCount++;
+              }
+            }
+          }
+          
+          // If all significant words match, consider it a partial name match
+          if (significantWords > 0 && matchCount === significantWords) {
+            return {
+              isBlocked: true,
+              matchedEntry: entry,
+              reason: `Partial name match with blocked entity: ${entry.name} (${entry.reason})`
+            };
+          }
+        }
+      }
+
+      // Fuzzy match - substring match for single-word or remaining cases
+      for (const entry of sortedEntries) {
+        const normalizedBlockName = this.normalizeName(entry.name);
+        
         if (normalizedName.includes(normalizedBlockName) || normalizedBlockName.includes(normalizedName)) {
           return {
             isBlocked: true,
             matchedEntry: entry,
             reason: `Fuzzy match with blocked entity: ${entry.name} (${entry.reason})`
-          };
-        }
-        
-        // Word-by-word match
-        const receiverWords = normalizedName.split(/\s+/);
-        const blockWords = normalizedBlockName.split(/\s+/);
-        
-        let matchCount = 0;
-        for (const blockWord of blockWords) {
-          if (blockWord.length > 2 && receiverWords.some(word => word.includes(blockWord) || blockWord.includes(word))) {
-            matchCount++;
-          }
-        }
-        
-        // If more than 60% of words match, consider it a match
-        if (matchCount / blockWords.length > 0.6) {
-          return {
-            isBlocked: true,
-            matchedEntry: entry,
-            reason: `Partial name match with blocked entity: ${entry.name} (${entry.reason})`
           };
         }
       }
@@ -183,7 +213,7 @@ export class AIMLBlockService {
         ORDER BY severity DESC, name ASC
       `;
       
-      const result = await this.pool.query(query);
+      const result = await this.pool.query(query, undefined);
       return result.rows as BlockListEntry[];
     } catch (error) {
       console.error('Error fetching block list:', error);
@@ -305,6 +335,7 @@ export class AIMLBlockService {
   private normalizeName(name: string): string {
     return name
       .toLowerCase()
+      .replace(/[-_]/g, ' ')   // Convert hyphens and underscores to spaces
       .replace(/[^\w\s]/g, '') // Remove special characters
       .replace(/\s+/g, ' ')    // Normalize whitespace
       .trim();
