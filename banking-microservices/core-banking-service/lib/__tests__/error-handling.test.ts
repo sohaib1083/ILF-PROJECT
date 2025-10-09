@@ -5,7 +5,8 @@ import {
   formatIBAN,
   formatMobile,
   validateIBAN,
-  validateMobile
+  validateMobile,
+  generateWalletAddress
 } from '../utils';
 import {
   generateUsername,
