@@ -8,7 +8,7 @@ const RAFIKI_CONFIG = {
   backendApiSignatureSecret: 'iyIgCprjb9uL8wFckR+pLEkJWMB7FJhgkvqhTQR/964=',
   backendApiSignatureVersion: '1',
   senderTenantId: 'cf5fd7d3-1eb1-4041-8e43-ba45747e9e5d',
-  assetId: 'f3767ba3-f00b-42fb-8993-36516d1ccf39',
+  assetId: '74703584-8e23-406d-9bcf-86259a60fbec',
   baseWalletUrl: 'https://abl-backend'
 };
 
