@@ -9,7 +9,7 @@ const RAFIKI_CONFIG = {
   backendApiSignatureSecret: 'iyIgCprjb9uL8wFckR+pLEkJWMB7FJhgkvqhTQR/964=',
   backendApiSignatureVersion: '1',
   senderTenantId: 'cf5fd7d3-1eb1-4041-8e43-ba45747e9e5d',
-  assetId: 'b64f99cd-8b61-4c7f-9d73-cdd087e3d0ae', // USD asset ID from Happy Life Bank
+  assetId: 'f3767ba3-f00b-42fb-8993-36516d1ccf39', // USD asset ID from Happy Life Bank
   baseWalletUrl: 'https://abl-backend'
 };
 
