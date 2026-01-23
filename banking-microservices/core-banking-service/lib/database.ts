@@ -44,7 +44,19 @@ export async function initializeDatabase(): Promise<void> {
     // Create tables if they don't exist
     await createTables(db);
     
-  } catch (error) {
+  } catch (error: any) {
+    // Handle specific PostgreSQL error codes
+    if (error.code === 'ETIMEDOUT') {
+      console.error('❌ Database connection timeout');
+      throw new Error('Connection timeout');
+    } else if (error.code === '28P01') {
+      console.error('❌ Database authentication failed');
+      throw new Error('Authentication failed');
+    } else if (error.code === '3D000') {
+      console.error('❌ Database not found');
+      throw new Error('Database not found');
+    }
+    
     console.error('❌ Database initialization failed:', error);
     throw error;
   }
@@ -307,15 +319,17 @@ async function createTables(db: Pool): Promise<void> {
 export function generateIBAN(): string {
   const bankCode = 'ABBL';
   const countryCode = 'PK';
-  
-  // Generate random account number (10 digits)
+
   const accountNumber = Math.floor(Math.random() * 10000000000).toString().padStart(10, '0');
   
   // Generate random branch code (4 digits)  
   const branchCode = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
   
-  // Create IBAN without check digits
-  const ibanWithoutCheck = `${countryCode}00${bankCode}${branchCode}${accountNumber}`;
+  // Generate 2 additional digits to make it 16 digits total after ABBL
+  const additionalDigits = Math.floor(Math.random() * 100).toString().padStart(2, '0');
+  
+  // Create IBAN without check digits: PK + 00 + ABBL + 16 digits
+  const ibanWithoutCheck = `${countryCode}00${bankCode}${branchCode}${accountNumber}${additionalDigits}`;
   
   // Calculate check digits using mod-97 algorithm
   let numericString = '';
@@ -336,7 +350,7 @@ export function generateIBAN(): string {
   const remainder = BigInt(numericString) % BigInt(97);
   const checkDigits = (BigInt(98) - remainder).toString().padStart(2, '0');
   
-  return `${countryCode}${checkDigits}${bankCode}${branchCode}${accountNumber}`;
+  return `${countryCode}${checkDigits}${bankCode}${branchCode}${accountNumber}${additionalDigits}`;
 }
 
 // Block list checking utilities
